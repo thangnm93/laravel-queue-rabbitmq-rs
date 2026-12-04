@@ -1,0 +1,21 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker volume create lr-cargo-registry
+      - run: docker compose -p lqr-test -f docker-compose.test.yml run --rm tests
+      - if: always()
+        run: docker compose -p lqr-test -f docker-compose.test.yml down -v
+  php-interop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker volume create lr-cargo-registry
+      - run: scripts/php-interop.sh
+      - if: always()
+        run: docker compose -p lqr-test -f docker-compose.test.yml down -v

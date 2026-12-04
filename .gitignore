@@ -1,0 +1,5 @@
+/target
+**/*.rs.bk
+/tests/php/vendor
+/tests/php/out
+.env

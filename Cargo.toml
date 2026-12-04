@@ -1,0 +1,57 @@
+[package]
+name = "laravel-queue-rabbitmq-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "A RabbitMQ queue driver for Laravel for Rust, compatible with the topology of vladimir-yuldashev/laravel-queue-rabbitmq"
+license = "MIT"
+repository = "https://github.com/thangnm93/laravel-queue-rabbitmq-rs"
+readme = "README.md"
+keywords = ["laravel", "rabbitmq", "queue", "amqp", "lapin"]
+categories = ["asynchronous", "network-programming"]
+include = ["/src/", "/tests/", "!/tests/php/vendor/", "!/tests/php/out/", "/docs/", "/README.md", "/LICENSE.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/Cargo.lock"]
+
+[lib]
+name = "laravel_queue_rabbitmq"
+
+[dependencies]
+laravel = { package = "laravel-rust", version = ">=0.1.6, <0.3", default-features = false }
+lapin = { version = "3", default-features = false, features = ["rustls--ring"] }
+amq-protocol-tcp = { version = "8", default-features = false, features = ["rustls--ring", "rustls-common"] }
+tokio-executor-trait = "3"
+tokio-reactor-trait = "4"
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
+rustls-native-certs = "0.8"
+tokio = { version = "1", features = ["time", "sync", "rt"] }
+futures-util = "0.3"
+serde_json = "1"
+tracing = "0.1"
+fastrand = "2"
+
+[dev-dependencies]
+laravel = { package = "laravel-rust", version = ">=0.1.6, <0.3", default-features = false, features = ["database-sqlite"] }
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+redundant_clone = "warn"
+needless_pass_by_value = "warn"
+clone_on_ref_ptr = "warn"
+semicolon_if_nothing_returned = "warn"
+
+# Each integration-test binary links the whole framework. With full debug info, linking several of them in
+# parallel needs more memory than a CI runner or an 8 GB Docker VM has (the linker gets OOM-killed). Line tables
+# keep backtraces useful at a fraction of the size. Only affects builds of this package, not its dependents.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

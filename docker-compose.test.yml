@@ -1,0 +1,85 @@
+# Test stack for laravel-queue-rabbitmq-rs. Always run with the project name `lqr-test`:
+#
+#   docker compose -p lqr-test -f docker-compose.test.yml run --rm tests
+#   docker compose -p lqr-test -f docker-compose.test.yml down -v
+#
+# - `rabbitmq` is a throwaway RabbitMQ 4.3. Never point tests at a real broker.
+# - `tests` mounts the repo and a shared, pre-existing Cargo registry volume (`lr-cargo-registry`, external:
+#   `down -v` leaves it alone). The target dir lives in a project volume so the host tree stays clean.
+# - `php` (profile `php`) runs the PHP interoperability fixture against the same broker.
+name: lqr-test
+
+services:
+  certs:
+    image: rust:1.99
+    entrypoint: ["/bin/bash", "-euc"]
+    command: ["bash /work/tests/rabbitmq/gen-certs.sh /certs"]
+    volumes:
+      - .:/work:ro
+      - lqr-certs:/certs
+
+  rabbitmq:
+    image: rabbitmq:4.3-management
+    hostname: lqr-rabbit
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+    volumes:
+      - lqr-certs:/certs:ro
+      - ./tests/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-lqr.conf:ro
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 3s
+      timeout: 10s
+      retries: 30
+
+  tests:
+    image: rust:1.99
+    working_dir: /work
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      CARGO_TARGET_DIR: /target
+      CARGO_TERM_COLOR: never
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: guest
+      RABBITMQ_PASSWORD: guest
+      RABBITMQ_MANAGEMENT_URL: http://rabbitmq:15672
+      RABBITMQ_PORT_SSL: "5671"
+      RABBITMQ_CERTS: /certs
+    volumes:
+      - .:/work
+      - lr-cargo-registry:/usr/local/cargo/registry
+      - lqr-target:/target
+      - lqr-rustup:/usr/local/rustup
+      - lqr-certs:/certs:ro
+    entrypoint: ["/bin/bash", "-euc"]
+    # The image ships rustc and cargo only; rustfmt and clippy are added once (the rustup home is a volume).
+    command: ["rustup component add rustfmt clippy >/dev/null 2>&1 && cargo test --all-targets --all-features"]
+
+  php:
+    profiles: ["php"]
+    build: ./tests/php
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: guest
+      RABBITMQ_PASSWORD: guest
+      COMPOSER_ALLOW_SUPERUSER: "1"
+    volumes:
+      - .:/work
+
+volumes:
+  lr-cargo-registry:
+    external: true
+  lqr-target:
+  lqr-rustup:
+  lqr-certs:
